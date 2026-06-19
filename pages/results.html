@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Results — DataGuard</title>
+<link rel="stylesheet" href="../css/design.css"/>
+<style>
+.pg-header { margin-bottom: 36px; display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.pg-header h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.4px; margin-top: 8px; }
+
+/* Health meter — the signature element */
+.health-ring {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 120px; height: 120px; flex-shrink: 0;
+}
+.ring-svg { transform: rotate(-90deg); }
+.ring-bg  { fill: none; stroke: var(--rule); stroke-width: 8; }
+.ring-fill { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s ease; }
+.ring-label {
+  position: absolute; font-size: 22px; font-weight: 700;
+  font-family: var(--mono); line-height: 1;
+}
+.ring-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
+
+/* tabs */
+.tabs { display:flex; gap:4px; border-bottom: 1px solid var(--rule); margin-bottom:24px; }
+.tab {
+  padding: 10px 18px; font-size: 13px; font-weight: 600;
+  color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent;
+  margin-bottom: -1px; transition: all 0.15s;
+}
+.tab:hover { color: var(--body); }
+.tab.active { color: var(--text); border-bottom-color: var(--xeno); }
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* issue summary bar */
+.issue-summary { margin-bottom: 24px; }
+.no-issues {
+  padding: 32px; text-align: center;
+  background: rgba(16,185,129,0.06); border: 1px solid rgba(16,185,129,0.2);
+  border-radius: var(--r-md); color: var(--ok); font-weight: 600;
+}
+
+/* column breakdown */
+.col-breakdown { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 24px; }
+.col-bar {
+  background: var(--ink3); border: 1px solid var(--rule);
+  border-radius: var(--r-sm); padding: 12px;
+}
+.cb-name { font-size: 12px; font-family: var(--mono); color: var(--body); font-weight: 700; margin-bottom: 6px; }
+.cb-row  { display:flex; align-items:center; gap:8px; margin-bottom:4px; font-size:11px; color:var(--muted); }
+.cb-prog { flex:1; height:4px; background:var(--rule); border-radius:2px; overflow:hidden; }
+.cb-fill { height:100%; border-radius:2px; }
+
+/* filter row */
+.filter-row { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; align-items:center; }
+.filter-btn {
+  padding: 5px 12px; border-radius: 20px;
+  font-size: 12px; font-weight: 600; cursor: pointer;
+  background: var(--ink3); border: 1px solid var(--rule);
+  color: var(--muted); transition: all 0.15s;
+}
+.filter-btn.active { background: rgba(79,70,229,0.15); border-color: var(--xeno); color: var(--text); }
+.search-input {
+  flex:1; min-width:180px; padding:6px 12px;
+  background: var(--ink); border: 1px solid var(--rule);
+  border-radius: var(--r-sm); color: var(--text); font-size: 13px;
+  font-family: var(--mono); outline: none;
+}
+.search-input:focus { border-color: var(--xeno); }
+
+/* row issue tooltip */
+.row-issues { font-size: 11px; color: var(--fail); margin-top: 2px; }
+
+/* pagination */
+.pagination { display:flex; align-items:center; gap:8px; margin-top:16px; justify-content:center; }
+.pg-btn {
+  padding: 6px 12px; border-radius: var(--r-sm);
+  background: var(--ink3); border: 1px solid var(--rule);
+  color: var(--body); font-size: 13px; cursor: pointer;
+}
+.pg-btn:hover { border-color: var(--xeno); color: var(--text); }
+.pg-btn.active { background: var(--xeno); border-color: var(--xeno); color: white; }
+.pg-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+@media(max-width:600px){
+  .col-breakdown { grid-template-columns: 1fr 1fr; }
+  .stat-grid { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-logo"><a href="../index.html"><div class="dot">🛡</div>DataGuard</a></div>
+  <a href="../index.html" class="nav-link">Home</a>
+  <a href="upload.html"   class="nav-link">Upload</a>
+  <a href="validate.html" class="nav-link">Validate</a>
+  <a href="results.html"  class="nav-link active">Results</a>
+  <a href="download.html" class="nav-link">Download</a>
+  <div class="nav-spacer"></div>
+  <span class="nav-badge">Step 3 of 4</span>
+</nav>
+
+<div class="page">
+
+  <div class="pg-header">
+    <div>
+      <div class="label">Step 3</div>
+      <h1>Validation results</h1>
+      <p style="color:var(--ghost); margin-top:6px;" id="fileLabel">—</p>
+    </div>
+    <div class="ring-wrap">
+      <svg class="ring-svg" width="120" height="120" viewBox="0 0 120 120">
+        <circle class="ring-bg"   cx="60" cy="60" r="50"/>
+        <circle class="ring-fill" cx="60" cy="60" r="50" id="ringFill"
+          stroke-dasharray="314" stroke-dashoffset="314"/>
+      </svg>
+      <div class="ring-label" id="ringLabel">0%</div>
+    </div>
+  </div>
+
+  <!-- STAT ROW -->
+  <div class="stat-grid" style="margin-bottom:24px;" id="statRow">
+    <div class="stat-box"><div class="n" id="sTotal">—</div><div class="l">Total rows</div></div>
+    <div class="stat-box"><div class="n" style="color:var(--ok)"  id="sValid">—</div><div class="l">Valid rows</div></div>
+    <div class="stat-box"><div class="n" style="color:var(--fail)" id="sInvalid">—</div><div class="l">Invalid rows</div></div>
+    <div class="stat-box"><div class="n" style="color:var(--warn)" id="sIssues">—</div><div class="l">Issue types</div></div>
+  </div>
+
+  <!-- PROGRESS BAR -->
+  <div class="prog-track" style="margin-bottom:28px; height:8px; border-radius:4px;">
+    <div class="prog-fill" id="validBar" style="width:0%; height:8px; border-radius:4px;"></div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('issues',this)">⚠️ Issues</div>
+    <div class="tab" onclick="switchTab('columns',this)">📊 By Column</div>
+    <div class="tab" onclick="switchTab('rows',this)">📋 All Rows</div>
+  </div>
+
+  <!-- TAB: ISSUES ─────────────────────────────── -->
+  <div class="tab-panel active" id="tab-issues">
+    <div class="issue-summary" id="issueList"></div>
+    <div style="text-align:right; margin-top:16px;">
+      <a href="download.html" class="btn btn-primary">Continue to download →</a>
+    </div>
+  </div>
+
+  <!-- TAB: BY COLUMN ──────────────────────────── -->
+  <div class="tab-panel" id="tab-columns">
+    <div class="col-breakdown" id="colBreakdown"></div>
+  </div>
+
+  <!-- TAB: ALL ROWS ───────────────────────────── -->
+  <div class="tab-panel" id="tab-rows">
+    <div class="filter-row">
+      <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+      <button class="filter-btn" onclick="setFilter('valid',this)">✓ Valid</button>
+      <button class="filter-btn" onclick="setFilter('invalid',this)">✗ Invalid</button>
+      <input class="search-input" id="searchInput" placeholder="Search rows…" oninput="renderTable()"/>
+      <span style="font-size:12px; color:var(--muted);" id="rowCountLabel"></span>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr id="tHead"></tr></thead>
+        <tbody id="tBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pager"></div>
+  </div>
+
+</div>
+
+<div id="toast-root"></div>
+<script src="../js/utils.js"></script>
+<script src="../js/validator.js"></script>
+<script>
+
+const saved = store.get('results');
+if (!saved) {
+  document.body.innerHTML = '<div style="padding:80px; text-align:center; color:var(--ghost)">No results yet — <a href="upload.html" style="color:var(--xeno)">upload a file first</a></div>';
+} else {
+  init(saved);
+}
+
+function init(data) {
+  const { summary, issueMap, results, headers, fileName } = data;
+
+  document.getElementById('fileLabel').textContent = `${fileName} · ${summary.total} rows scanned`;
+
+  // Stats
+  document.getElementById('sTotal').textContent   = fmtNum(summary.total);
+  document.getElementById('sValid').textContent   = fmtNum(summary.valid);
+  document.getElementById('sInvalid').textContent = fmtNum(summary.invalid);
+  document.getElementById('sIssues').textContent  = summary.issueTypes;
+  document.getElementById('validBar').style.width = summary.pct + '%';
+
+  // Health ring
+  const pct = summary.pct;
+  const offset = 314 - (314 * pct / 100);
+  const ring = document.getElementById('ringFill');
+  ring.style.strokeDashoffset = offset;
+  ring.style.stroke = pct >= 80 ? 'var(--ok)' : pct >= 50 ? 'var(--warn)' : 'var(--fail)';
+  setTimeout(() => {
+    document.getElementById('ringLabel').textContent = pct + '%';
+  }, 200);
+
+  // Issues tab
+  const list = document.getElementById('issueList');
+  if (!Object.keys(issueMap).length) {
+    list.innerHTML = '<div class="no-issues">🎉 Perfect — no issues found across all rows!</div>';
+  } else {
+    const sorted = Object.entries(issueMap).sort((a,b)=>b[1]-a[1]);
+    list.innerHTML = sorted.map(([msg,count]) => `
+      <div class="issue-row err">
+        <span style="font-size:16px">⚠️</span>
+        <div class="ir-msg"><strong>${msg}</strong></div>
+        <div class="ir-count">${count} row${count!==1?'s':''}</div>
+      </div>`).join('');
+  }
+
+  // Columns tab
+  buildColumnBreakdown(results, headers, summary.total);
+
+  // Rows tab
+  window._allResults = results;
+  window._headers    = headers;
+  window._filter     = 'all';
+  window._page       = 1;
+  buildTableHeader(headers);
+  renderTable();
+}
+
+// ── COLUMN BREAKDOWN ──────────────────────────────
+function buildColumnBreakdown(results, headers, total) {
+  const colErrors = {};
+  headers.forEach(h => { colErrors[h] = 0; });
+  results.forEach(r => {
+    r._issues.forEach(i => { if (colErrors[i.col] !== undefined) colErrors[i.col]++; });
+  });
+  const grid = document.getElementById('colBreakdown');
+  grid.innerHTML = headers.map(h => {
+    const errs = colErrors[h] || 0;
+    const pct  = total ? Math.round(errs / total * 100) : 0;
+    const col  = errs === 0 ? 'var(--ok)' : errs < total * 0.2 ? 'var(--warn)' : 'var(--fail)';
+    return `
+      <div class="col-bar">
+        <div class="cb-name">${h}</div>
+        <div class="cb-row">
+          <div class="cb-prog"><div class="cb-fill" style="width:${pct}%;background:${col}"></div></div>
+          <span style="color:${col}">${errs} err</span>
+        </div>
+        <div style="font-size:11px;color:var(--muted)">${guessType(h)}</div>
+      </div>`;
+  }).join('');
+}
+
+// ── TABLE ─────────────────────────────────────────
+const PAGE_SIZE = 15;
+
+function buildTableHeader(headers) {
+  const tr = document.getElementById('tHead');
+  tr.innerHTML = `<th>Row</th><th>Status</th>` +
+    headers.slice(0,6).map(h=>`<th>${h}</th>`).join('') +
+    `<th>Issues</th>`;
+}
+
+function setFilter(f, el) {
+  window._filter = f; window._page = 1;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderTable();
+}
+
+function renderTable() {
+  const q      = (document.getElementById('searchInput').value || '').toLowerCase();
+  const filter = window._filter;
+  const all    = window._allResults || [];
+  const hdrs   = window._headers || [];
+
+  let rows = all.filter(r => {
+    if (filter === 'valid'   && !r._valid)  return false;
+    if (filter === 'invalid' &&  r._valid)  return false;
+    if (q) {
+      const line = hdrs.map(h => r[h] || '').join(' ').toLowerCase();
+      if (!line.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const total = rows.length;
+  const pages = Math.ceil(total / PAGE_SIZE) || 1;
+  window._page = Math.min(window._page, pages);
+  const slice = rows.slice((window._page-1)*PAGE_SIZE, window._page*PAGE_SIZE);
+
+  document.getElementById('rowCountLabel').textContent = `${total} rows`;
+
+  const tbody = document.getElementById('tBody');
+  tbody.innerHTML = slice.map(r => {
+    const statusTag = r._valid
+      ? '<span class="tag tag-ok">✓ Valid</span>'
+      : '<span class="tag tag-fail">✗ Invalid</span>';
+    const cols = hdrs.slice(0,6).map(h => `<td>${r[h] || '—'}</td>`).join('');
+    const issues = r._issues.length
+      ? `<span class="row-issues">${r._issues.map(i=>i.msg).join('<br/>')}</span>`
+      : '<span style="color:var(--muted);font-size:11px">—</span>';
+    return `<tr><td>${r._row}</td><td>${statusTag}</td>${cols}<td>${issues}</td></tr>`;
+  }).join('');
+
+  // Pager
+  const pager = document.getElementById('pager');
+  if (pages <= 1) { pager.innerHTML = ''; return; }
+  let html = `<button class="pg-btn" onclick="gotoPage(${window._page-1})" ${window._page===1?'disabled':''}>‹</button>`;
+  for (let i=1;i<=Math.min(pages,7);i++) {
+    html += `<button class="pg-btn ${i===window._page?'active':''}" onclick="gotoPage(${i})">${i}</button>`;
+  }
+  if (pages > 7) html += `<span style="color:var(--muted);font-size:13px">…${pages}</span>`;
+  html += `<button class="pg-btn" onclick="gotoPage(${window._page+1})" ${window._page===pages?'disabled':''}>›</button>`;
+  pager.innerHTML = html;
+}
+
+function gotoPage(p) { window._page = p; renderTable(); }
+
+// ── TABS ─────────────────────────────────────────
+function switchTab(id, el) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  el.classList.add('active');
+}
+</script>
+</body>
+</html>

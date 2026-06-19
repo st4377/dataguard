@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Download — DataGuard</title>
+<link rel="stylesheet" href="../css/design.css"/>
+<style>
+.pg-header { margin-bottom: 40px; }
+.pg-header h1 { font-size: 28px; font-weight:700; letter-spacing:-0.4px; margin-top:8px; }
+
+/* Download cards */
+.dl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 32px; }
+.dl-card {
+  background: var(--ink2); border: 1px solid var(--rule);
+  border-radius: var(--r-lg); padding: 24px;
+  transition: border-color 0.2s, transform 0.15s;
+  cursor: pointer; display: flex; flex-direction: column; gap: 12px;
+}
+.dl-card:hover { border-color: var(--xeno); transform: translateY(-2px); }
+.dl-card.primary { border-color: rgba(79,70,229,0.4); background: rgba(79,70,229,0.05); }
+.dl-card-top { display: flex; align-items: flex-start; gap: 14px; }
+.dl-icon { font-size: 32px; line-height:1; }
+.dl-title { font-size: 16px; font-weight: 700; }
+.dl-desc  { font-size: 13px; color: var(--ghost); margin-top: 4px; line-height: 1.5; }
+.dl-meta  { font-size: 12px; font-family: var(--mono); color: var(--muted); }
+.dl-btn-row { display:flex; justify-content:flex-end; }
+
+/* chunk manager */
+.chunk-section { margin-bottom: 32px; }
+.chunk-header  { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+.chunk-grid    { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+.chunk-card {
+  background: var(--ink3); border: 1px solid var(--rule);
+  border-radius: var(--r-md); padding: 14px 12px;
+  text-align: center; cursor: pointer;
+  transition: all 0.15s;
+}
+.chunk-card:hover { border-color: var(--xeno); }
+.chunk-num  { font-size: 18px; font-weight: 700; font-family: var(--mono); color: var(--spark); }
+.chunk-rows { font-size: 11px; color: var(--muted); margin-top: 4px; }
+.chunk-dl   { font-size: 11px; color: var(--xeno); margin-top:6px; }
+
+/* summary strip */
+.summary-strip {
+  display: flex; gap: 24px; flex-wrap: wrap;
+  background: var(--ink3); border: 1px solid var(--rule);
+  border-radius: var(--r-md); padding: 16px 20px; margin-bottom:28px;
+}
+.ss-item .ss-val { font-size: 22px; font-weight: 700; font-family: var(--mono); line-height:1; }
+.ss-item .ss-lbl { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+/* restart */
+.restart-section {
+  text-align: center; padding: 32px;
+  background: var(--ink2); border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+}
+
+@media(max-width:600px){
+  .dl-grid { grid-template-columns: 1fr; }
+  .chunk-grid { grid-template-columns: repeat(3,1fr); }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-logo"><a href="../index.html"><div class="dot">🛡</div>DataGuard</a></div>
+  <a href="../index.html" class="nav-link">Home</a>
+  <a href="upload.html"   class="nav-link">Upload</a>
+  <a href="validate.html" class="nav-link">Validate</a>
+  <a href="results.html"  class="nav-link">Results</a>
+  <a href="download.html" class="nav-link active">Download</a>
+  <div class="nav-spacer"></div>
+  <span class="nav-badge">Step 4 of 4</span>
+</nav>
+
+<div class="page-sm">
+
+  <div class="pg-header">
+    <div class="label">Step 4</div>
+    <h1>Download your output</h1>
+    <p style="color:var(--ghost); margin-top:8px;">All files generated from your validated dataset — pick what you need.</p>
+  </div>
+
+  <!-- SUMMARY STRIP -->
+  <div class="summary-strip" id="summaryStrip">
+    <div class="ss-item"><div class="ss-val" id="ss-total">—</div><div class="ss-lbl">Total rows</div></div>
+    <div class="ss-item"><div class="ss-val" style="color:var(--ok)"   id="ss-valid">—</div><div class="ss-lbl">Valid rows</div></div>
+    <div class="ss-item"><div class="ss-val" style="color:var(--fail)" id="ss-invalid">—</div><div class="ss-lbl">Invalid rows</div></div>
+    <div class="ss-item"><div class="ss-val" style="color:var(--spark)" id="ss-chunks">—</div><div class="ss-lbl">Chunks</div></div>
+    <div class="ss-item"><div class="ss-val" id="ss-pct">—</div><div class="ss-lbl">Pass rate</div></div>
+  </div>
+
+  <!-- DOWNLOAD CARDS -->
+  <div class="dl-grid">
+
+    <div class="dl-card primary" onclick="downloadCleaned()">
+      <div class="dl-card-top">
+        <div class="dl-icon">✅</div>
+        <div>
+          <div class="dl-title">Cleaned CSV</div>
+          <div class="dl-desc">Valid rows only, all original columns intact. Ready to import into your system.</div>
+          <div class="dl-meta" id="dlMeta-clean">0 rows</div>
+        </div>
+      </div>
+      <div class="dl-btn-row">
+        <button class="btn btn-primary" onclick="event.stopPropagation(); downloadCleaned()">↓ Download</button>
+      </div>
+    </div>
+
+    <div class="dl-card" onclick="downloadInvalid()">
+      <div class="dl-card-top">
+        <div class="dl-icon">⚠️</div>
+        <div>
+          <div class="dl-title">Invalid rows + reasons</div>
+          <div class="dl-desc">All failed rows with an extra "issue_summary" column explaining each problem.</div>
+          <div class="dl-meta" id="dlMeta-invalid">0 rows</div>
+        </div>
+      </div>
+      <div class="dl-btn-row">
+        <button class="btn btn-ghost" onclick="event.stopPropagation(); downloadInvalid()">↓ Download</button>
+      </div>
+    </div>
+
+    <div class="dl-card" onclick="downloadFull()">
+      <div class="dl-card-top">
+        <div class="dl-icon">📋</div>
+        <div>
+          <div class="dl-title">Full annotated report</div>
+          <div class="dl-desc">Every row with "validation_status" (VALID/INVALID) and issue details appended.</div>
+          <div class="dl-meta" id="dlMeta-full">0 rows</div>
+        </div>
+      </div>
+      <div class="dl-btn-row">
+        <button class="btn btn-ghost" onclick="event.stopPropagation(); downloadFull()">↓ Download</button>
+      </div>
+    </div>
+
+    <div class="dl-card" onclick="downloadAllChunks()">
+      <div class="dl-card-top">
+        <div class="dl-icon">📦</div>
+        <div>
+          <div class="dl-title">All chunks (ZIP-style)</div>
+          <div class="dl-desc">Downloads each chunk file sequentially — valid rows split into manageable pieces.</div>
+          <div class="dl-meta" id="dlMeta-chunks">0 chunks</div>
+        </div>
+      </div>
+      <div class="dl-btn-row">
+        <button class="btn btn-ghost" onclick="event.stopPropagation(); downloadAllChunks()">↓ Download All</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CHUNK MANAGER -->
+  <div class="chunk-section">
+    <div class="chunk-header">
+      <div class="subhead">Individual chunks</div>
+      <span id="chunkNote" style="font-size:13px; color:var(--muted)"></span>
+    </div>
+    <div class="chunk-grid" id="chunkGrid"></div>
+  </div>
+
+  <!-- RESTART -->
+  <div class="restart-section">
+    <div style="font-size:28px; margin-bottom:12px;">🎉</div>
+    <div class="subhead" style="margin-bottom:8px;">Done!</div>
+    <p style="font-size:13px; color:var(--ghost); margin-bottom:20px;">Validate another file or go back to review results.</p>
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      <a href="upload.html" class="btn btn-primary">Validate another file</a>
+      <a href="results.html" class="btn btn-ghost">← Back to results</a>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast-root"></div>
+<script src="../js/utils.js"></script>
+<script>
+
+const saved = store.get('results');
+const config = store.get('config');
+
+if (!saved) {
+  document.body.innerHTML = '<div style="padding:80px;text-align:center;color:var(--ghost)">No data — <a href="upload.html" style="color:var(--xeno)">upload a file first</a></div>';
+} else {
+  init(saved, config);
+}
+
+let gValidRows   = [];
+let gInvalidRows = [];
+let gAllResults  = [];
+let gHeaders     = [];
+let gChunkSize   = 100;
+let gFileName    = 'output';
+
+function init(data, cfg) {
+  const { summary, validRows, invalidRows, results, headers, fileName } = data;
+  gValidRows   = validRows;
+  gInvalidRows = invalidRows;
+  gAllResults  = results;
+  gHeaders     = headers;
+  gChunkSize   = (cfg && cfg.chunkSize) || 100;
+  gFileName    = (fileName || 'output').replace('.csv','');
+
+  const chunks = Math.ceil(validRows.length / gChunkSize);
+
+  // Summary strip
+  document.getElementById('ss-total').textContent   = fmtNum(summary.total);
+  document.getElementById('ss-valid').textContent   = fmtNum(summary.valid);
+  document.getElementById('ss-invalid').textContent = fmtNum(summary.invalid);
+  document.getElementById('ss-chunks').textContent  = chunks;
+  document.getElementById('ss-pct').textContent     = summary.pct + '%';
+
+  // Card metadata
+  document.getElementById('dlMeta-clean').textContent   = `${summary.valid} rows`;
+  document.getElementById('dlMeta-invalid').textContent = `${summary.invalid} rows`;
+  document.getElementById('dlMeta-full').textContent    = `${summary.total} rows`;
+  document.getElementById('dlMeta-chunks').textContent  = `${chunks} file${chunks!==1?'s':''} × ${gChunkSize} rows`;
+
+  // Chunk note
+  document.getElementById('chunkNote').textContent =
+    `${gChunkSize} rows per chunk · ${validRows.length} valid rows → ${chunks} file${chunks!==1?'s':''}`;
+
+  // Chunk grid
+  buildChunkGrid(validRows, chunks);
+}
+
+function buildChunkGrid(validRows, chunks) {
+  const grid = document.getElementById('chunkGrid');
+  if (chunks === 0) {
+    grid.innerHTML = '<div style="color:var(--muted); font-size:13px; padding:12px;">No valid rows to chunk.</div>';
+    return;
+  }
+  grid.innerHTML = '';
+  for (let i = 0; i < chunks; i++) {
+    const start = i * gChunkSize;
+    const slice = validRows.slice(start, start + gChunkSize);
+    const div = document.createElement('div');
+    div.className = 'chunk-card';
+    div.innerHTML = `
+      <div class="chunk-num">#${i+1}</div>
+      <div class="chunk-rows">${slice.length} rows</div>
+      <div class="chunk-dl">↓ Download</div>`;
+    div.onclick = () => downloadChunk(i, slice);
+    grid.appendChild(div);
+  }
+}
+
+// ── DOWNLOAD FUNCTIONS ────────────────────────────
+function downloadCleaned() {
+  if (!gValidRows.length) { toast('No valid rows to download', 'err'); return; }
+  downloadFile(toCSVString(gValidRows, gHeaders), `${gFileName}_cleaned.csv`);
+  toast(`Downloaded ${gValidRows.length} clean rows`, 'ok');
+}
+
+function downloadInvalid() {
+  if (!gInvalidRows.length) { toast('No invalid rows — all clean!', 'ok', '🎉'); return; }
+  const hdrs = [...gHeaders, 'issue_summary'];
+  const rows = gInvalidRows.map(r => ({ ...r, issue_summary: r._issueSummary || '' }));
+  downloadFile(toCSVString(rows, hdrs), `${gFileName}_invalid.csv`);
+  toast(`Downloaded ${gInvalidRows.length} invalid rows`, 'ok');
+}
+
+function downloadFull() {
+  const hdrs = [...gHeaders, 'validation_status', 'issue_summary'];
+  const rows = gAllResults.map(r => ({
+    ...r,
+    validation_status: r._valid ? 'VALID' : 'INVALID',
+    issue_summary: r._issueSummary || '',
+  }));
+  downloadFile(toCSVString(rows, hdrs), `${gFileName}_full_report.csv`);
+  toast(`Downloaded full report (${gAllResults.length} rows)`, 'ok');
+}
+
+function downloadChunk(idx, slice) {
+  downloadFile(toCSVString(slice, gHeaders), `${gFileName}_chunk_${idx+1}.csv`);
+  toast(`Downloaded chunk #${idx+1} (${slice.length} rows)`, 'ok');
+}
+
+function downloadAllChunks() {
+  const chunks = Math.ceil(gValidRows.length / gChunkSize);
+  if (!chunks) { toast('No valid rows to chunk', 'err'); return; }
+  let delay = 0;
+  for (let i = 0; i < chunks; i++) {
+    const slice = gValidRows.slice(i * gChunkSize, (i+1) * gChunkSize);
+    setTimeout(() => downloadChunk(i, slice), delay);
+    delay += 300;
+  }
+  toast(`Downloading ${chunks} chunk files…`, 'ok', '📦');
+}
+</script>
+</body>
+</html>

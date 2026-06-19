@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Upload — DataGuard</title>
+<link rel="stylesheet" href="../css/design.css"/>
+<style>
+.pg-header { margin-bottom: 40px; }
+.pg-header .label { margin-bottom: 10px; }
+.pg-header h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.5px; }
+.pg-header p  { color: var(--ghost); margin-top: 8px; }
+
+.drop-zone { margin-bottom: 12px; }
+.drop-icon { font-size: 44px; margin-bottom: 16px; }
+.drop-zone h3 { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+.drop-zone p  { color: var(--ghost); font-size: 14px; }
+.drop-tip {
+  margin-top: 20px; display: inline-block;
+  font-family: var(--mono); font-size: 12px; color: var(--spark);
+  background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.2);
+  padding: 5px 14px; border-radius: 20px;
+}
+
+/* file preview card */
+.file-preview {
+  display: none;
+  background: var(--ink3);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  align-items: center; gap: 14px;
+}
+.file-preview.show { display: flex; }
+.fp-icon { font-size: 32px; }
+.fp-info { flex:1; }
+.fp-name { font-weight: 700; font-size: 15px; font-family: var(--mono); color: var(--spark); }
+.fp-meta { font-size: 12px; color: var(--ghost); margin-top: 2px; }
+.fp-remove { cursor: pointer; color: var(--muted); font-size: 20px; line-height:1; }
+.fp-remove:hover { color: var(--fail); }
+
+/* schema preview */
+.schema-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 20px; }
+.schema-cell {
+  background: var(--ink3); border: 1px solid var(--rule);
+  border-radius: var(--r-sm); padding: 12px 14px;
+}
+.sc-col  { font-size: 12px; font-family: var(--mono); color: var(--body); font-weight: 700; }
+.sc-type { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.sc-sample { font-size: 11px; color: var(--ghost); margin-top: 2px; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* or divider */
+.or-div {
+  display: flex; align-items: center; gap: 16px;
+  color: var(--muted); font-size: 13px; margin: 20px 0;
+}
+.or-div::before, .or-div::after {
+  content: ''; flex:1; height:1px; background: var(--rule);
+}
+
+/* sample btn */
+.sample-btn {
+  width: 100%; padding: 14px;
+  background: var(--ink3); border: 1px dashed var(--rule);
+  border-radius: var(--r-md); color: var(--body);
+  font-size: 14px; font-weight: 500;
+  cursor: pointer; transition: all 0.15s;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.sample-btn:hover { border-color: var(--xeno); color: var(--text); background: rgba(79,70,229,0.06); }
+
+/* format reference */
+.format-ref {
+  background: var(--ink2); border: 1px solid var(--rule);
+  border-radius: var(--r-lg); padding: 24px; margin-top: 24px;
+}
+.format-ref h4 { font-size: 14px; font-weight: 700; margin-bottom: 16px; }
+.format-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fc-item {
+  background: var(--ink3); border: 1px solid var(--rule);
+  border-radius: var(--r-sm); padding: 10px 12px;
+  font-size: 12px; font-family: var(--mono);
+}
+.fc-item .fc-name { color: var(--body); font-weight: 700; }
+.fc-item .fc-desc { color: var(--ghost); margin-top: 2px; }
+
+@media (max-width:600px) {
+  .schema-grid { grid-template-columns: 1fr 1fr; }
+  .format-col  { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-logo"><a href="../index.html"><div class="dot">🛡</div>DataGuard</a></div>
+  <a href="../index.html"         class="nav-link" id="nav-home">Home</a>
+  <a href="upload.html"           class="nav-link active">Upload</a>
+  <a href="validate.html"         class="nav-link">Validate</a>
+  <a href="results.html"          class="nav-link">Results</a>
+  <a href="download.html"         class="nav-link">Download</a>
+  <div class="nav-spacer"></div>
+  <span class="nav-badge">Step 1 of 4</span>
+</nav>
+
+<div class="page-sm">
+
+  <div class="pg-header">
+    <div class="label">Step 1</div>
+    <h1>Upload your CSV</h1>
+    <p>Supports transaction datasets — orders, products, payment info — any column shape.</p>
+  </div>
+
+  <!-- FILE PREVIEW (shown after upload) -->
+  <div class="file-preview" id="filePreview">
+    <div class="fp-icon">📄</div>
+    <div class="fp-info">
+      <div class="fp-name" id="fpName">—</div>
+      <div class="fp-meta" id="fpMeta">—</div>
+    </div>
+    <span class="fp-remove" onclick="clearFile()" title="Remove file">✕</span>
+  </div>
+
+  <!-- DROP ZONE -->
+  <div class="drop-zone card" id="dropZone">
+    <input type="file" id="fileInput" accept=".csv" onchange="handleFile(this.files[0])"/>
+    <div class="drop-icon">📂</div>
+    <h3>Drop your CSV file here</h3>
+    <p>or click anywhere in this box to browse</p>
+    <div class="drop-tip">Accepts .csv — up to 50 MB</div>
+  </div>
+
+  <div class="or-div">or</div>
+
+  <button class="sample-btn" onclick="loadSample()">
+    <span>🧪</span> Load sample transaction dataset (14 rows, mixed valid/invalid)
+  </button>
+
+  <!-- SCHEMA PREVIEW -->
+  <div id="schemaSection" style="display:none;">
+    <div style="margin:28px 0 14px; display:flex; align-items:center; justify-content:space-between;">
+      <div class="subhead">Detected columns</div>
+      <div id="rowCount" class="label"></div>
+    </div>
+    <div class="schema-grid" id="schemaGrid"></div>
+    <div style="margin-top:24px;">
+      <button class="btn btn-primary" id="nextBtn" style="width:100%; padding:14px; font-size:15px;" onclick="proceed()">
+        Continue to configuration →
+      </button>
+    </div>
+  </div>
+
+  <!-- FORMAT REFERENCE -->
+  <div class="format-ref">
+    <h4>Expected column types DataGuard recognises</h4>
+    <div class="format-col">
+      <div class="fc-item"><div class="fc-name">phone / mobile / contact</div><div class="fc-desc">Validated by country rule</div></div>
+      <div class="fc-item"><div class="fc-name">date / time / created_at</div><div class="fc-desc">Format + calendar check</div></div>
+      <div class="fc-item"><div class="fc-name">amount / price / total</div><div class="fc-desc">Numeric + non-negative</div></div>
+      <div class="fc-item"><div class="fc-name">email / mail</div><div class="fc-desc">Syntax validation</div></div>
+      <div class="fc-item"><div class="fc-name">payment_mode / method</div><div class="fc-desc">Known payment type check</div></div>
+      <div class="fc-item"><div class="fc-name">order_id / txn_id</div><div class="fc-desc">Duplicate detection</div></div>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast-root"></div>
+<script src="../js/utils.js"></script>
+<script>
+let uploadedHeaders = [];
+let uploadedRows    = [];
+let uploadedFileName = '';
+let uploadedFileSize = 0;
+
+// Drag & drop
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('over');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+function handleFile(file) {
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.csv')) {
+    toast('Please upload a .csv file', 'err'); return;
+  }
+  uploadedFileName = file.name;
+  uploadedFileSize = file.size;
+  const reader = new FileReader();
+  reader.onload = e => processCSV(e.target.result);
+  reader.readAsText(file);
+}
+
+function processCSV(text) {
+  const { headers, rows } = parseCSV(text);
+  if (!headers.length) { toast('Could not parse CSV — check format', 'err'); return; }
+  uploadedHeaders = headers;
+  uploadedRows    = rows;
+  showFilePreview();
+  showSchema();
+}
+
+function showFilePreview() {
+  document.getElementById('fpName').textContent = uploadedFileName;
+  document.getElementById('fpMeta').textContent =
+    `${uploadedRows.length} rows · ${uploadedHeaders.length} columns · ${fmtSize(uploadedFileSize)}`;
+  document.getElementById('filePreview').classList.add('show');
+  document.getElementById('dropZone').style.display = 'none';
+}
+
+function showSchema() {
+  document.getElementById('rowCount').textContent = `${uploadedRows.length} rows`;
+  const grid = document.getElementById('schemaGrid');
+  grid.innerHTML = '';
+  uploadedHeaders.forEach(h => {
+    const type = guessType(h);
+    const sample = uploadedRows.slice(0,3).map(r => r[h]).filter(Boolean).join(', ') || '—';
+    const typeLabels = {
+      phone:'📞 Phone', date:'📅 Date', amount:'💰 Amount',
+      email:'✉️ Email', payment:'💳 Payment', order_id:'🔑 Order ID',
+      product:'📦 Product', text:'📝 Text', country:'🌍 Country', location:'📍 Location'
+    };
+    grid.innerHTML += `
+      <div class="schema-cell">
+        <div class="sc-col">${h}</div>
+        <div class="sc-type">${typeLabels[type] || '📝 Text'}</div>
+        <div class="sc-sample">${sample}</div>
+      </div>`;
+  });
+  document.getElementById('schemaSection').style.display = 'block';
+  toast('CSV loaded — ' + uploadedRows.length + ' rows detected', 'ok');
+}
+
+function clearFile() {
+  uploadedHeaders = []; uploadedRows = [];
+  document.getElementById('filePreview').classList.remove('show');
+  document.getElementById('dropZone').style.display = 'block';
+  document.getElementById('schemaSection').style.display = 'none';
+  document.getElementById('fileInput').value = '';
+}
+
+function loadSample() {
+  const csv = `order_id,customer_name,phone,email,payment_mode,order_date,amount,product_name,country
+ORD001,Arjun Sharma,9876543210,arjun@gmail.com,UPI,2025-03-15,1500,Laptop Stand,IN
+ORD002,Priya Mehta,87654321,priya@outlook.com,Card,2025-03-16,800,Keyboard,SG
+ORD003,Rahul Verma,123,rahul@yahoo.com,Cash,25/03/2025,250,Mouse,IN
+ORD004,Sneha Gupta,9123456789,sneha@gmail.com,UPI,2025-03-18,3200,Monitor,IN
+ORD005,Wei Ling,91234567,wei@gmail.com,Card,2025-03-19,450,USB Hub,SG
+ORD006,Aditya Singh,9845678901,aditya@,NetBanking,2025-03-20,1100,Headphones,IN
+ORD007,Meera Nair,9234567890,meera@gmail.com,UPI,2025-03-21,2800,Webcam,IN
+ORD008,Kiran Rao,,kiran@gmail.com,Card,2025-03-22,650,Mousepad,IN
+ORD009,Tan Wei,82345678,tanwei@gmail.com,Card,2025-03-23,900,Cable,SG
+ORD010,Pooja Das,9012345678,pooja@gmail.com,UPI,not-a-date,400,Adapter,IN
+ORD011,Vikram Shah,9756432180,vikram@hotmail.com,Cash,2025-03-25,1700,Docking Station,IN
+ORD012,Lakshmi R,76543210,lakshmi@gmail.com,Card,2025-03-26,300,HDMI Cable,SG
+ORD013,Deepak Joshi,9988776655,deepak@gmail.com,UPI,2025-03-27,-50,Corrupted Row,IN
+ORD001,Duplicate Entry,9876543210,dup@gmail.com,UPI,2025-03-28,100,Duplicate,IN`;
+  uploadedFileName = 'sample_transactions.csv';
+  uploadedFileSize = csv.length;
+  processCSV(csv);
+}
+
+function proceed() {
+  if (!uploadedRows.length) { toast('Please upload a file first', 'err'); return; }
+  store.set('upload', { headers: uploadedHeaders, rows: uploadedRows, fileName: uploadedFileName, rowCount: uploadedRows.length });
+  window.location.href = 'validate.html';
+}
+</script>
+</body>
+</html>

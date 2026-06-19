@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Configure & Validate — DataGuard</title>
+<link rel="stylesheet" href="../css/design.css"/>
+<style>
+.pg-header { margin-bottom: 36px; }
+.pg-header h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.4px; margin-top: 8px; }
+
+.config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* Country toggle chips */
+.country-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.country-chip {
+  padding: 7px 14px; border-radius: var(--r-sm);
+  background: var(--ink3); border: 1px solid var(--rule);
+  font-size: 13px; cursor: pointer; transition: all 0.15s;
+  display: flex; align-items: center; gap: 6px; user-select: none;
+}
+.country-chip.active {
+  background: rgba(79,70,229,0.15);
+  border-color: var(--xeno); color: var(--text);
+}
+.country-chip:hover { border-color: var(--ghost); }
+
+/* toggle */
+.toggle-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 0; border-bottom: 1px solid var(--rule);
+}
+.toggle-row:last-child { border-bottom: none; }
+.toggle-info .tl { font-size: 14px; font-weight: 600; }
+.toggle-info .td { font-size: 12px; color: var(--ghost); margin-top: 2px; }
+.toggle {
+  width: 44px; height: 24px; border-radius: 12px;
+  background: var(--rule); position: relative; cursor: pointer;
+  transition: background 0.2s; border: none; flex-shrink: 0;
+}
+.toggle.on { background: var(--xeno); }
+.toggle::after {
+  content: ''; position: absolute;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: white; top: 3px; left: 3px;
+  transition: transform 0.2s;
+}
+.toggle.on::after { transform: translateX(20px); }
+
+/* progress spinner during validation */
+.validating {
+  display: none; text-align: center; padding: 40px;
+}
+.validating.show { display: block; }
+.spinner {
+  width: 48px; height: 48px; border-radius: 50%;
+  border: 3px solid var(--rule); border-top-color: var(--xeno);
+  animation: spin 0.7s linear infinite; margin: 0 auto 16px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* column type overrides */
+.col-override-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.col-override {
+  background: var(--ink3); border: 1px solid var(--rule);
+  border-radius: var(--r-sm); padding: 10px 12px;
+}
+.co-label { font-size: 11px; font-family: var(--mono); color: var(--body); margin-bottom: 6px; font-weight: 700; }
+
+@media(max-width:600px){
+  .config-grid { grid-template-columns: 1fr; }
+  .col-override-grid { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-logo"><a href="../index.html"><div class="dot">🛡</div>DataGuard</a></div>
+  <a href="../index.html"  class="nav-link">Home</a>
+  <a href="upload.html"    class="nav-link">Upload</a>
+  <a href="validate.html"  class="nav-link active">Validate</a>
+  <a href="results.html"   class="nav-link">Results</a>
+  <a href="download.html"  class="nav-link">Download</a>
+  <div class="nav-spacer"></div>
+  <span class="nav-badge">Step 2 of 4</span>
+</nav>
+
+<div class="page-sm">
+
+  <div class="pg-header">
+    <div class="label">Step 2</div>
+    <h1>Configure validation rules</h1>
+    <p style="color:var(--ghost); margin-top:6px;" id="fileLabel">No file loaded</p>
+  </div>
+
+  <!-- COUNTRY RULES -->
+  <div class="card" style="margin-bottom:16px;">
+    <div class="subhead" style="margin-bottom:6px;">Phone number countries</div>
+    <p style="font-size:13px; color:var(--ghost); margin-bottom:16px;">Select all countries whose phone numbers appear in your dataset.</p>
+    <div class="country-chips" id="countryChips">
+      <div class="country-chip active" data-code="IN" onclick="toggleCountry(this)">🇮🇳 India <span class="label" style="margin-left:4px;">10 digits</span></div>
+      <div class="country-chip" data-code="SG" onclick="toggleCountry(this)">🇸🇬 Singapore <span class="label" style="margin-left:4px;">8 digits</span></div>
+      <div class="country-chip" data-code="US" onclick="toggleCountry(this)">🇺🇸 USA <span class="label" style="margin-left:4px;">10 digits</span></div>
+      <div class="country-chip" data-code="UK" onclick="toggleCountry(this)">🇬🇧 UK <span class="label" style="margin-left:4px;">10 digits</span></div>
+      <div class="country-chip" data-code="AU" onclick="toggleCountry(this)">🇦🇺 Australia <span class="label" style="margin-left:4px;">9 digits</span></div>
+      <div class="country-chip" data-code="AE" onclick="toggleCountry(this)">🇦🇪 UAE <span class="label" style="margin-left:4px;">9 digits</span></div>
+      <div class="country-chip" data-code="MY" onclick="toggleCountry(this)">🇲🇾 Malaysia <span class="label" style="margin-left:4px;">9 digits</span></div>
+    </div>
+  </div>
+
+  <!-- DATE FORMAT -->
+  <div class="card" style="margin-bottom:16px;">
+    <div class="config-grid">
+      <div class="field">
+        <label>Expected date format</label>
+        <select class="select" id="dateFormat">
+          <option value="YYYY-MM-DD">YYYY-MM-DD  (e.g. 2025-03-15)</option>
+          <option value="DD/MM/YYYY">DD/MM/YYYY  (e.g. 15/03/2025)</option>
+          <option value="MM/DD/YYYY">MM/DD/YYYY  (e.g. 03/15/2025)</option>
+          <option value="DD-MM-YYYY">DD-MM-YYYY  (e.g. 15-03-2025)</option>
+          <option value="YYYY/MM/DD">YYYY/MM/DD  (e.g. 2025/03/15)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Chunk size (rows per file)</label>
+        <input class="input" type="number" id="chunkSize" value="100" min="5" max="50000"/>
+      </div>
+    </div>
+  </div>
+
+  <!-- VALIDATION OPTIONS -->
+  <div class="card" style="margin-bottom:16px;">
+    <div class="subhead" style="margin-bottom:4px;">Validation options</div>
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="tl">Check payment mode</div>
+        <div class="td">Flag unrecognised payment methods (UPI, Card, Cash, NetBanking…)</div>
+      </div>
+      <button class="toggle on" id="tog-payment" onclick="toggleBtn(this)"></button>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="tl">Strict mode</div>
+        <div class="td">Treat warnings (payment, missing IDs) as errors that invalidate the row</div>
+      </div>
+      <button class="toggle" id="tog-strict" onclick="toggleBtn(this)"></button>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="tl">Detect duplicate order IDs</div>
+        <div class="td">Flag rows where the order ID appears more than once</div>
+      </div>
+      <button class="toggle on" id="tog-dup" onclick="toggleBtn(this)"></button>
+    </div>
+  </div>
+
+  <!-- COLUMN TYPE OVERRIDES -->
+  <div class="card" style="margin-bottom:24px;" id="colOverrideSection">
+    <div class="subhead" style="margin-bottom:4px;">Column type overrides</div>
+    <p style="font-size:13px; color:var(--ghost); margin-bottom:16px;">Auto-detected types shown. Change any column's validation type if needed.</p>
+    <div class="col-override-grid" id="colOverrides"></div>
+  </div>
+
+  <!-- VALIDATING STATE -->
+  <div class="validating" id="validatingSpinner">
+    <div class="spinner"></div>
+    <div class="subhead">Scanning rows…</div>
+    <div style="font-size:13px; color:var(--ghost); margin-top:6px;" id="progressLabel">0 / 0</div>
+    <div class="prog-track" style="margin:16px auto; max-width:300px;">
+      <div class="prog-fill" id="progFill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <button class="btn btn-primary" id="runBtn" style="width:100%; padding:14px; font-size:15px;" onclick="runValidation()">
+    🔍 Run validation
+  </button>
+  <div style="text-align:center; margin-top:12px;">
+    <a href="upload.html" style="font-size:13px; color:var(--muted);">← Back to upload</a>
+  </div>
+
+</div>
+
+<div id="toast-root"></div>
+<script src="../js/utils.js"></script>
+<script src="../js/validator.js"></script>
+<script>
+
+// ── INIT ─────────────────────────────────────────
+const upload = store.get('upload');
+if (!upload) {
+  document.getElementById('fileLabel').textContent = 'No file loaded — please upload first.';
+  document.getElementById('runBtn').disabled = true;
+} else {
+  document.getElementById('fileLabel').textContent = `${upload.fileName} · ${upload.rowCount} rows · ${upload.headers.length} columns`;
+  buildColOverrides(upload.headers);
+}
+
+function buildColOverrides(headers) {
+  const grid = document.getElementById('colOverrides');
+  const types = ['phone','date','amount','email','payment','order_id','product','text','country','location'];
+  grid.innerHTML = '';
+  headers.forEach(h => {
+    const detected = guessType(h);
+    grid.innerHTML += `
+      <div class="col-override">
+        <div class="co-label">${h}</div>
+        <select class="select" id="co_${h}" style="font-size:12px; padding:6px 8px;">
+          ${types.map(t => `<option value="${t}" ${t===detected?'selected':''}>${t}</option>`).join('')}
+        </select>
+      </div>`;
+  });
+}
+
+// ── COUNTRY CHIPS ─────────────────────────────────
+function toggleCountry(el) {
+  const active = document.querySelectorAll('.country-chip.active');
+  if (el.classList.contains('active') && active.length === 1) {
+    toast('At least one country must be selected', 'err'); return;
+  }
+  el.classList.toggle('active');
+}
+function getCountries() {
+  return [...document.querySelectorAll('.country-chip.active')].map(el => el.dataset.code);
+}
+
+// ── TOGGLE BUTTONS ────────────────────────────────
+function toggleBtn(el) { el.classList.toggle('on'); }
+function isOn(id) { return document.getElementById(id).classList.contains('on'); }
+
+// ── RUN VALIDATION ────────────────────────────────
+function runValidation() {
+  if (!upload) { toast('Upload a file first', 'err'); return; }
+  const countries = getCountries();
+  if (!countries.length) { toast('Select at least one country', 'err'); return; }
+
+  const config = {
+    countries,
+    dateFormat:   document.getElementById('dateFormat').value,
+    chunkSize:    parseInt(document.getElementById('chunkSize').value) || 100,
+    checkPayment: isOn('tog-payment'),
+    strictMode:   isOn('tog-strict'),
+    detectDups:   isOn('tog-dup'),
+  };
+
+  // apply column type overrides
+  const overriddenRows = upload.rows;
+  const overriddenHeaders = upload.headers;
+
+  // show spinner
+  document.getElementById('runBtn').style.display = 'none';
+  document.getElementById('validatingSpinner').classList.add('show');
+
+  // run asynchronously so UI updates
+  setTimeout(() => {
+    let done = 0;
+    const total = upload.rows.length;
+    const tick = () => {
+      done = Math.min(done + Math.ceil(total/20), total);
+      document.getElementById('progressLabel').textContent = `${done} / ${total}`;
+      document.getElementById('progFill').style.width = (done/total*100) + '%';
+    };
+    const interval = setInterval(tick, 60);
+
+    setTimeout(() => {
+      clearInterval(interval);
+      document.getElementById('progFill').style.width = '100%';
+      document.getElementById('progressLabel').textContent = `${total} / ${total}`;
+
+      const result = validateDataset(upload.rows, upload.headers, config);
+
+      store.set('config',  config);
+      store.set('results', { ...result, headers: upload.headers, fileName: upload.fileName });
+
+      toast('Validation complete!', 'ok', '✓');
+      setTimeout(() => { window.location.href = 'results.html'; }, 600);
+    }, 1200);
+  }, 50);
+}
+</script>
+</body>
+</html>
